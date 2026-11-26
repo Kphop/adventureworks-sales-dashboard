@@ -1,0 +1,62 @@
+// =========================================================
+// Power BI - DAX used in SalesDashboard.pbix
+// Each block below is ONE item in Power BI:
+//   - DimDate      -> Modeling > New table
+//   - all others   -> _Measures table > New measure
+// =========================================================
+
+
+// ---------- Date table (calculated table) ----------
+// After creating: sort Month by MonthNo, then Mark as date table (Date)
+DimDate =
+ADDCOLUMNS (
+    CALENDAR (
+        DATE ( YEAR ( MIN ( FactSales[OrderDate] ) ), 1, 1 ),
+        DATE ( YEAR ( MAX ( FactSales[OrderDate] ) ), 12, 31 )
+    ),
+    "Year",      YEAR ( [Date] ),
+    "Quarter",   "Q" & QUARTER ( [Date] ),
+    "MonthNo",   MONTH ( [Date] ),
+    "Month",     FORMAT ( [Date], "MMM" ),
+    "YearMonth", FORMAT ( [Date], "YYYY-MM" )
+)
+
+
+// ---------- Core measures ----------
+Total Sales = SUM ( FactSales[SalesAmount] )
+
+Total Cost = SUM ( FactSales[TotalCost] )
+
+Gross Profit = [Total Sales] - [Total Cost]
+
+Gross Margin % = DIVIDE ( [Gross Profit], [Total Sales] )
+
+Order Count = DISTINCTCOUNT ( FactSales[SalesOrderNumber] )
+
+Avg Order Value = DIVIDE ( [Total Sales], [Order Count] )
+
+Customer Count = DISTINCTCOUNT ( FactSales[CustomerKey] )
+
+
+// ---------- Time intelligence (requires marked date table) ----------
+Sales YTD = TOTALYTD ( [Total Sales], DimDate[Date] )
+
+Sales LY = CALCULATE ( [Total Sales], SAMEPERIODLASTYEAR ( DimDate[Date] ) )
+
+Sales YoY % = DIVIDE ( [Total Sales] - [Sales LY], [Sales LY] )
+
+
+// ---------- CALCULATE & ranking ----------
+Online Sales % =
+DIVIDE (
+    CALCULATE ( [Total Sales], FactSales[SalesChannel] = "Online" ),
+    [Total Sales]
+)
+
+Product Rank =
+RANKX ( ALL ( DimProduct[ProductName] ), [Total Sales] )
+
+
+// ---------- Dynamic title (optional) ----------
+Territory Title =
+"Sales by Territory, " & SELECTEDVALUE ( DimDate[Year], "All Years" )
